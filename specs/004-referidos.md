@@ -1,6 +1,6 @@
 # SPEC 004 — Referidos
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 001, SPEC 003
 > **Fecha:** 2026-11-24
 > **Objetivo:** Registrar y consultar los activos recibidos por programas de referidos, con el valor recibido calculado por el backend y la cantidad referida sumada a la cantidad disponible para vender, desde una pantalla Referidos.
