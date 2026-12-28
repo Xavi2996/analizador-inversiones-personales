@@ -728,6 +728,26 @@ Los datos actuales se incorporan junto con Precios. Hasta entonces la pantalla m
 
 ---
 
+# 26.1 Formularios de dividendos
+
+Un dividendo deberá permitir ingresar:
+
+- fecha,
+- activo,
+- monto bruto,
+- retención,
+- otros cargos,
+- indicador de reinversión,
+- comentario.
+
+El selector de activo muestra solo los activos de tipo `ACCION` y `ETF`.
+
+El monto neto no se ingresa: el formulario muestra una vista previa no editable (bruto − retención − otros cargos) y el valor oficial lo calcula el backend.
+
+Al marcar el dividendo como reinvertido, el formulario recuerda que el registro no crea la compra y ofrece un enlace a Transacciones para registrarla por separado. El mensaje de éxito repite el recordatorio.
+
+---
+
 # 27. Estados
 
 Los activos no tienen estado ni se activan o desactivan. Todos los activos registrados aparecen en el catálogo y en los selectores. Un activo con cantidad actual cero no aparece en Posiciones.
@@ -1696,6 +1716,17 @@ precio del …» del formulario también llega con Precios.
 Los datos de referidos del prototipo son simulados (por ejemplo, el
 precio $83,612.04). Los valores de referencia son los de la hoja
 Referidos del Excel (precio al recibir 83580.27).
+
+En la pantalla Dividendos, el prototipo muestra «Compra pendiente» en los
+dividendos reinvertidos. La aplicación muestra «Sí · compra por
+separado», porque el sistema no vincula el dividendo con su compra y no
+sabe si ya existe.
+
+En el formulario de dividendos, el monto neto es una vista previa; el
+valor oficial lo calcula el backend.
+
+Los datos de dividendos del prototipo son simulados. La hoja Dividendos
+del Excel no tiene registros: solo define la fórmula del monto neto.
 
 ### Regla para implementación
 

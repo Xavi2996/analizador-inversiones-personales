@@ -358,7 +358,7 @@ dividendo
 
 ## Campos
 
-- id BIGINT
+- id BIGINT GENERATED ALWAYS AS IDENTITY
 - activo_id BIGINT NOT NULL
 - fecha_dividendo DATE NOT NULL
 - monto_bruto NUMERIC(19,6) NOT NULL
@@ -372,23 +372,29 @@ dividendo
 
 ## Relación
 
-activo_id
+fk_dividendo_activo: activo_id
 → activo.id
+
+## Restricciones
+
+- PRIMARY KEY(id)
+- ck_dividendo_monto_bruto: monto_bruto > 0
+- ck_dividendo_retencion: retencion >= 0
+- ck_dividendo_otros_cargos: otros_cargos >= 0
+- ck_dividendo_monto_neto: monto_neto = monto_bruto - retencion - otros_cargos
+- ck_dividendo_neto_no_neg: monto_neto >= 0
 
 ## Reglas
 
-- monto_bruto >= 0
-- retencion >= 0
-- otros_cargos >= 0
-- monto_neto >= 0
+- `monto_neto` lo calcula el backend y se guarda.
+- La aplicación limita la entrada a 2 decimales en `monto_bruto`, `retencion` y `otros_cargos`.
+- La aplicación valida que el activo sea de tipo ACCION o ETF; no puede expresarse con un CHECK sobre otra tabla.
+- `reinvertido` es informativo. No existe relación con la transacción de compra.
+- `comentario` es opcional. La aplicación limita su longitud a 500 caracteres y guarda vacío como NULL.
 
-Cálculo esperado:
+## Índices
 
-monto_neto =
-monto_bruto
-
-- retencion
-- otros_cargos
+- ix_dividendo_activo_fecha: activo_id + fecha_dividendo
 
 ---
 

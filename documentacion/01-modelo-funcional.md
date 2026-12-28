@@ -355,15 +355,26 @@ El monto neto se calcula como:
 monto neto = monto bruto - retención - otros cargos
 ```
 
+El monto neto no se ingresa: lo calcula el sistema. No requiere redondeo, porque los montos ingresados admiten como máximo 2 decimales.
+
 ---
 
 ## 6.4 Reglas
 
-- Los montos no pueden ser negativos.
-- El monto neto debe corresponder al cálculo establecido.
-- Un dividendo recibido aumenta el efectivo disponible.
+- La fecha es el día en que el dividendo llegó al intermediario. No puede ser posterior a la fecha actual de negocio (ver sección 17).
+- Solo los activos de tipo ACCION o ETF reciben dividendos.
+- No se valida que el activo tuviera cantidad en la fecha del dividendo: puede cobrarse después de vender toda la posición.
+- El monto bruto debe ser mayor que cero.
+- La retención y los otros cargos son obligatorios y no pueden ser negativos (pueden ser cero).
+- La suma de la retención y los otros cargos no puede superar el monto bruto. Puede igualarlo (monto neto cero).
+- El monto bruto, la retención y los otros cargos admiten como máximo 2 decimales.
+- El comentario es opcional y de texto libre.
+- Un dividendo recibido aumenta el efectivo disponible por su monto neto.
+- Un dividendo no cambia la cantidad del activo ni la cantidad disponible para vender.
+- El indicador de reinversión es informativo: no crea ni vincula una compra y no cambia ningún cálculo.
 - Si el dividendo se reinvierte, debe existir una compra independiente.
 - La reinversión no debe descontarse dos veces del efectivo.
+- En el MVP un dividendo no se edita ni se elimina. La corrección de movimientos históricos se definirá en su propia especificación.
 
 ---
 

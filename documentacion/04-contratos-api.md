@@ -597,9 +597,9 @@ Solicitud:
 
 {
 "activoId": 1,
-"fechaDividendo": "2026-12-20",
-"montoBruto": 10.00,
-"retencion": 3.00,
+"fechaDividendo": "2026-09-26",
+"montoBruto": 1.42,
+"retencion": 0.43,
 "otrosCargos": 0.00,
 "reinvertido": false,
 "comentario": "Dividendo trimestral"
@@ -609,25 +609,82 @@ El backend calculará:
 
 montoNeto = montoBruto - retencion - otrosCargos
 
-Respuesta 201:
+Respuesta 201 (`DividendoRespuesta`):
 
 {
 "id": 1,
 "activoId": 1,
 "simbolo": "IVV",
-"fechaDividendo": "2026-12-20",
-"montoBruto": 10.00,
-"retencion": 3.00,
+"nombreActivo": "iShares Core S&P 500 ETF",
+"fechaDividendo": "2026-09-26",
+"montoBruto": 1.42,
+"retencion": 0.43,
 "otrosCargos": 0.00,
-"montoNeto": 7.00,
-"reinvertido": false
+"montoNeto": 0.99,
+"reinvertido": false,
+"comentario": "Dividendo trimestral"
 }
+
+Reglas:
+
+- `activoId` es obligatorio, debe existir y ser de tipo `ACCION` o `ETF`. No se valida que el activo tuviera cantidad en la fecha.
+- `fechaDividendo` es obligatoria y no puede ser posterior a la fecha actual de negocio en `America/Guayaquil`.
+- `montoBruto` es obligatorio, mayor que cero y admite como máximo 2 decimales.
+- `retencion` y `otrosCargos` son obligatorios, mayores o iguales a cero y admiten como máximo 2 decimales.
+- `retencion` + `otrosCargos` no puede superar `montoBruto`. Puede igualarlo (`montoNeto` 0.00).
+- `montoNeto` no se acepta en la solicitud; si llega, se ignora.
+- `reinvertido` es opcional; ausente equivale a `false`. Es informativo: no crea ni vincula una compra.
+- `comentario` es opcional y admite hasta 500 caracteres. Se recorta; vacío se devuelve como `null`.
+- Los montos se devuelven con 2 decimales.
+- Las fechas técnicas no se exponen.
+
+Errores:
+
+- 400 `DATOS_INVALIDOS`, con `erroresCampos`. Incluye la fecha futura (campo `fechaDividendo`), los descuentos mayores que el bruto (campo `montoBruto`) y un activo de tipo `CRIPTOMONEDA` (campo `activoId`).
+- 404 `ACTIVO_NO_ENCONTRADO`.
+
+No existen `PUT /api/v1/dividendos/{id}` ni `DELETE /api/v1/dividendos/{id}`.
 
 ---
 
 ## 12.2 Listar dividendos
 
 GET /api/v1/dividendos
+
+Respuesta 200 (`ListaDividendosRespuesta`):
+
+{
+"dividendos": [ DividendoRespuesta, ... ],
+"totalMontoBruto": 1.93,
+"totalRetencion": 0.58,
+"totalOtrosCargos": 0.01,
+"totalMontoNeto": 1.34,
+"porcentajeMontoNeto": 69.43,
+"porcentajeDescuentos": 30.57,
+"conteo": 2
+}
+
+Reglas:
+
+- `dividendos` se ordena por `fechaDividendo` descendente y, a igual fecha, por `id` descendente.
+- `porcentajeMontoNeto` = `totalMontoNeto` / `totalMontoBruto` × 100.
+- `porcentajeDescuentos` = (`totalRetencion` + `totalOtrosCargos`) / `totalMontoBruto` × 100.
+- Cada porcentaje se redondea por separado a 2 decimales con `HALF_UP`. No se ajustan para sumar 100; por el redondeo pueden sumar 100.01.
+- Sin dividendos, `dividendos` es `[]`, los totales y porcentajes valen 0.00 y `conteo` vale 0.
+
+El cálculo de los totales y porcentajes pertenece al backend.
+
+---
+
+## 12.3 Obtener dividendo
+
+GET /api/v1/dividendos/{id}
+
+Respuesta 200 con la misma estructura de 12.1.
+
+Errores:
+
+- 404 `DIVIDENDO_NO_ENCONTRADO`
 
 ---
 
@@ -924,6 +981,8 @@ CANTIDAD_INSUFICIENTE: una venta supera la cantidad disponible para vender en su
 REFERIDO_NO_ENCONTRADO
 
 REFERIDO_INVALIDO
+
+DIVIDENDO_NO_ENCONTRADO
 
 DIVIDENDO_INVALIDO
 
