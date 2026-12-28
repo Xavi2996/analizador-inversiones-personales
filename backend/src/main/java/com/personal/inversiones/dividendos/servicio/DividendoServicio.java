@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,16 +16,22 @@ import com.personal.inversiones.activos.modelo.TipoActivo;
 import com.personal.inversiones.activos.servicio.ActivoServicio;
 import com.personal.inversiones.compartido.error.DatosInvalidosExcepcion;
 import com.personal.inversiones.compartido.error.ErrorCampo;
+import com.personal.inversiones.compartido.error.RecursoNoEncontradoExcepcion;
 import com.personal.inversiones.dividendos.dto.CrearDividendoSolicitud;
 import com.personal.inversiones.dividendos.dto.DividendoRespuesta;
+import com.personal.inversiones.dividendos.dto.ListaDividendosRespuesta;
 import com.personal.inversiones.dividendos.modelo.Dividendo;
 import com.personal.inversiones.dividendos.repositorio.DividendoRepositorio;
 
 @Service
 public class DividendoServicio {
 
+	public static final String DIVIDENDO_NO_ENCONTRADO = "DIVIDENDO_NO_ENCONTRADO";
+
 	/** Montos en USD: se devuelven con 2 decimales. */
 	private static final int ESCALA_MONTO = 2;
+	private static final int ESCALA_PORCENTAJE = 2;
+	private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
 	private final DividendoRepositorio dividendoRepositorio;
 	private final ActivoServicio activoServicio;
@@ -54,6 +61,40 @@ public class DividendoServicio {
 				solicitud.retencion(), solicitud.otrosCargos(), montoNeto, solicitud.reinvertido(),
 				solicitud.comentario());
 		return aRespuesta(dividendoRepositorio.save(dividendo));
+	}
+
+	/**
+	 * Historial por fecha e id descendentes. Cada porcentaje se calcula y redondea por separado sobre los
+	 * totales sin redondear: no se ajustan para sumar 100 (SPEC 005 §3.2).
+	 */
+	@Transactional(readOnly = true)
+	public ListaDividendosRespuesta listar() {
+		List<Dividendo> dividendos = dividendoRepositorio.listarConActivo();
+		BigDecimal totalMontoBruto = sumar(dividendos, Dividendo::getMontoBruto);
+		BigDecimal totalRetencion = sumar(dividendos, Dividendo::getRetencion);
+		BigDecimal totalOtrosCargos = sumar(dividendos, Dividendo::getOtrosCargos);
+		BigDecimal totalMontoNeto = sumar(dividendos, Dividendo::getMontoNeto);
+		return new ListaDividendosRespuesta(
+				dividendos.stream().map(DividendoServicio::aRespuesta).toList(),
+				monto(totalMontoBruto),
+				monto(totalRetencion),
+				monto(totalOtrosCargos),
+				monto(totalMontoNeto),
+				porcentaje(totalMontoNeto, totalMontoBruto),
+				porcentaje(totalRetencion.add(totalOtrosCargos), totalMontoBruto),
+				dividendos.size());
+	}
+
+	@Transactional(readOnly = true)
+	public DividendoRespuesta obtener(Long id) {
+		return dividendoRepositorio.buscarConActivo(id)
+				.map(DividendoServicio::aRespuesta)
+				.orElseThrow(() -> new RecursoNoEncontradoExcepcion(DIVIDENDO_NO_ENCONTRADO,
+						"No existe el dividendo solicitado."));
+	}
+
+	private static BigDecimal sumar(List<Dividendo> dividendos, Function<Dividendo, BigDecimal> valor) {
+		return dividendos.stream().map(valor).reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
 	/**
@@ -100,6 +141,14 @@ public class DividendoServicio {
 	/** La entrada admite como máximo 2 decimales, así que cambiar la escala no redondea. */
 	private static BigDecimal monto(BigDecimal valor) {
 		return valor.setScale(ESCALA_MONTO, RoundingMode.HALF_UP);
+	}
+
+	/** {@code parte / total × 100} con 2 decimales HALF_UP; 0 si el total es cero. */
+	private static BigDecimal porcentaje(BigDecimal parte, BigDecimal total) {
+		if (total.signum() == 0) {
+			return BigDecimal.ZERO.setScale(ESCALA_PORCENTAJE);
+		}
+		return parte.multiply(CIEN).divide(total, ESCALA_PORCENTAJE, RoundingMode.HALF_UP);
 	}
 
 }

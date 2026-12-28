@@ -1,9 +1,12 @@
 package com.personal.inversiones.dividendos;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.jayway.jsonpath.JsonPath;
 import com.personal.inversiones.activos.modelo.Activo;
 import com.personal.inversiones.activos.modelo.Moneda;
 import com.personal.inversiones.activos.modelo.TipoActivo;
@@ -285,6 +289,105 @@ class DividendoControladorIntegracionTest extends PruebaIntegracion {
 				.andExpect(jsonPath("$.codigo").value("DATOS_INVALIDOS"));
 	}
 
+	// --- Consultar (SPEC 005 §3.5) ---
+
+	@Test
+	void listarSinDividendosDevuelveListaVaciaYCeros() throws Exception {
+		mockMvc.perform(get(RUTA))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.dividendos").isEmpty())
+				.andExpect(jsonPath("$.conteo").value(0))
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"totalMontoBruto\":0.00", "\"totalRetencion\":0.00",
+								"\"totalOtrosCargos\":0.00", "\"totalMontoNeto\":0.00",
+								"\"porcentajeMontoNeto\":0.00", "\"porcentajeDescuentos\":0.00"));
+	}
+
+	@Test
+	void listarCalculaTotalesYPorcentajes() throws Exception {
+		Long vxus = crearActivo("VXUS", "Vanguard Total International Stock ETF", TipoActivo.ETF);
+		registrar(dividendo(vxus, "2026-09-25", "0.51", "0.15", "0.01")).andExpect(status().isCreated());
+		registrar(dividendo(ivv, "2026-09-26", "1.42", "0.43", "0.00")).andExpect(status().isCreated());
+
+		mockMvc.perform(get(RUTA))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.dividendos[*].simbolo").value(contains("IVV", "VXUS")))
+				.andExpect(jsonPath("$.dividendos[0].montoNeto").value(0.99))
+				.andExpect(jsonPath("$.dividendos[1].montoNeto").value(0.35))
+				.andExpect(jsonPath("$.dividendos[0].fechaCreacion").doesNotExist())
+				.andExpect(jsonPath("$.dividendos[0].fechaActualizacion").doesNotExist())
+				.andExpect(jsonPath("$.totalMontoBruto").value(1.93))
+				.andExpect(jsonPath("$.totalRetencion").value(0.58))
+				.andExpect(jsonPath("$.totalOtrosCargos").value(0.01))
+				.andExpect(jsonPath("$.totalMontoNeto").value(1.34))
+				.andExpect(jsonPath("$.porcentajeMontoNeto").value(69.43))
+				.andExpect(jsonPath("$.porcentajeDescuentos").value(30.57))
+				.andExpect(jsonPath("$.conteo").value(2));
+	}
+
+	@Test
+	void listarOrdenaPorFechaEIdDescendentes() throws Exception {
+		Integer primero = idRegistrado(dividendo(ivv, "2026-09-10", "1.00", "0", "0"));
+		Integer tercero = idRegistrado(dividendo(ivv, "2026-09-26", "1.00", "0", "0"));
+		Integer segundo = idRegistrado(dividendo(ivv, "2026-09-10", "1.00", "0", "0"));
+
+		mockMvc.perform(get(RUTA))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.dividendos[*].id").value(contains(tercero, segundo, primero)));
+	}
+
+	@Test
+	void listarRedondeaCadaPorcentajePorSeparado() throws Exception {
+		// 0.005 % → 0.01 y 99.995 % → 100.00: suman 100.01 y no se ajustan.
+		registrar(dividendo("200.00", "199.99", "0.00")).andExpect(status().isCreated());
+
+		mockMvc.perform(get(RUTA))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.porcentajeMontoNeto").value(0.01))
+				.andExpect(jsonPath("$.porcentajeDescuentos").value(100.0));
+	}
+
+	@Test
+	void obtenerDevuelveElDividendo() throws Exception {
+		Integer id = idRegistrado(dividendoConReinvertido("true"));
+
+		mockMvc.perform(get(RUTA + "/" + id))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(id))
+				.andExpect(jsonPath("$.activoId").value(ivv))
+				.andExpect(jsonPath("$.simbolo").value("IVV"))
+				.andExpect(jsonPath("$.nombreActivo").value("iShares Core S&P 500 ETF"))
+				.andExpect(jsonPath("$.fechaDividendo").value(FECHA))
+				.andExpect(jsonPath("$.montoNeto").value(0.99))
+				.andExpect(jsonPath("$.reinvertido").value(true))
+				.andExpect(jsonPath("$.fechaCreacion").doesNotExist())
+				.andExpect(jsonPath("$.fechaActualizacion").doesNotExist());
+	}
+
+	@Test
+	void obtenerInexistenteDevuelve404() throws Exception {
+		mockMvc.perform(get(RUTA + "/999"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.codigo").value("DIVIDENDO_NO_ENCONTRADO"))
+				.andExpect(jsonPath("$.ruta").value(RUTA + "/999"));
+	}
+
+	@Test
+	void editarOEliminarNoEstanPermitidos() throws Exception {
+		Integer id = idRegistrado(dividendo("1.42", "0.43", "0.00"));
+
+		mockMvc.perform(put(RUTA + "/" + id).contentType(MediaType.APPLICATION_JSON)
+				.content(dividendo("2.00", "0", "0")))
+				.andExpect(status().isMethodNotAllowed())
+				.andExpect(jsonPath("$.codigo").value("SOLICITUD_INVALIDA"));
+		mockMvc.perform(delete(RUTA + "/" + id))
+				.andExpect(status().isMethodNotAllowed())
+				.andExpect(jsonPath("$.codigo").value("SOLICITUD_INVALIDA"));
+
+		assertThat(dividendoRepositorio.count()).isEqualTo(1);
+		assertThat(guardado().getMontoBruto()).isEqualByComparingTo("1.42");
+	}
+
 	// --- Ayudantes ---
 
 	private Long crearActivo(String simbolo, String nombre, TipoActivo tipo) {
@@ -293,6 +396,12 @@ class DividendoControladorIntegracionTest extends PruebaIntegracion {
 
 	private Dividendo guardado() {
 		return dividendoRepositorio.findAll().getFirst();
+	}
+
+	private Integer idRegistrado(String json) throws Exception {
+		String cuerpo = registrar(json).andExpect(status().isCreated()).andReturn().getResponse()
+				.getContentAsString();
+		return JsonPath.read(cuerpo, "$.id");
 	}
 
 	private ResultActions registrar(String json) throws Exception {
