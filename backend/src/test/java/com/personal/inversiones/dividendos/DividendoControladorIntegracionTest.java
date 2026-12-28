@@ -388,6 +388,29 @@ class DividendoControladorIntegracionTest extends PruebaIntegracion {
 		assertThat(guardado().getMontoBruto()).isEqualByComparingTo("1.42");
 	}
 
+	// --- Bloqueo del símbolo del activo (01-modelo-funcional §2.4) ---
+
+	@Test
+	void activoConDividendoYSinOtrosRegistrosBloqueaElSimbolo() throws Exception {
+		mockMvc.perform(get("/api/v1/activos/" + ivv))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.simboloEditable").value(true));
+
+		registrar(dividendo("1.42", "0.43", "0.00")).andExpect(status().isCreated());
+
+		mockMvc.perform(get("/api/v1/activos/" + ivv))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.simboloEditable").value(false));
+		mockMvc.perform(put("/api/v1/activos/" + ivv).contentType(MediaType.APPLICATION_JSON).content("""
+				{"simbolo": "IVVX", "nombre": "iShares Core S&P 500 ETF", "tipoActivo": "ETF", "moneda": "USD"}
+				"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("SIMBOLO_BLOQUEADO"))
+				.andExpect(jsonPath("$.erroresCampos[0].campo").value("simbolo"));
+
+		assertThat(activoRepositorio.findById(ivv).orElseThrow().getSimbolo()).isEqualTo("IVV");
+	}
+
 	// --- Ayudantes ---
 
 	private Long crearActivo(String simbolo, String nombre, TipoActivo tipo) {

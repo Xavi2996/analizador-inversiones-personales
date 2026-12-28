@@ -14,6 +14,7 @@ import com.personal.inversiones.activos.modelo.Activo;
 import com.personal.inversiones.activos.repositorio.ActivoRepositorio;
 import com.personal.inversiones.compartido.error.ConflictoExcepcion;
 import com.personal.inversiones.compartido.error.RecursoNoEncontradoExcepcion;
+import com.personal.inversiones.dividendos.repositorio.DividendoRepositorio;
 import com.personal.inversiones.referidos.repositorio.ReferidoRepositorio;
 import com.personal.inversiones.transacciones.repositorio.TransaccionRepositorio;
 
@@ -29,12 +30,14 @@ public class ActivoServicio {
 	private final ActivoRepositorio activoRepositorio;
 	private final TransaccionRepositorio transaccionRepositorio;
 	private final ReferidoRepositorio referidoRepositorio;
+	private final DividendoRepositorio dividendoRepositorio;
 
 	public ActivoServicio(ActivoRepositorio activoRepositorio, TransaccionRepositorio transaccionRepositorio,
-			ReferidoRepositorio referidoRepositorio) {
+			ReferidoRepositorio referidoRepositorio, DividendoRepositorio dividendoRepositorio) {
 		this.activoRepositorio = activoRepositorio;
 		this.transaccionRepositorio = transaccionRepositorio;
 		this.referidoRepositorio = referidoRepositorio;
+		this.dividendoRepositorio = dividendoRepositorio;
 	}
 
 	@Transactional
@@ -80,11 +83,12 @@ public class ActivoServicio {
 
 	/**
 	 * Indica si el activo tiene transacciones, referidos, dividendos o precios (01-modelo-funcional §2.4).
-	 * Hoy existen transacciones y referidos; las specs de Dividendos y Precios deben incorporar
-	 * aquí su verificación.
+	 * Hoy existen transacciones, referidos y dividendos; la spec de Precios debe incorporar aquí
+	 * su verificación.
 	 */
 	public boolean tieneRegistrosHistoricos(Long activoId) {
-		return transaccionRepositorio.existsByActivoId(activoId) || referidoRepositorio.existsByActivoId(activoId);
+		return transaccionRepositorio.existsByActivoId(activoId) || referidoRepositorio.existsByActivoId(activoId)
+				|| dividendoRepositorio.existsByActivoId(activoId);
 	}
 
 	/**
